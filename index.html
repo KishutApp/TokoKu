@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TokoKu — Kasir, Gudang & Manajemen Toko</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <!-- LOGIN SCREEN -->
+    <section id="loginScreen" class="login-screen">
+        <div class="login-card bubble-col">
+            <span class="badge-pastel">🫧 TokoKu POS</span>
+            <h2>Masuk ke <span>TokoKu</span></h2>
+            <p class="text-muted" style="font-size:0.86rem;">Kelola kasir, PPOB, stok gudang, absensi, dan keuangan.</p>
+            <div class="login-hint">Akun bawaan: <strong>admin</strong> / <strong>1234</strong></div>
+            <form id="loginForm">
+                <div class="field">
+                    <label for="loginUsername">Username</label>
+                    <input type="text" id="loginUsername" required autocomplete="username" />
+                </div>
+                <div class="field">
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" required autocomplete="current-password" />
+                </div>
+                <button type="submit" class="btn-primary bubble-btn w-100" style="margin-top:16px;">Masuk</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- MAIN APP SHELL -->
+    <div id="appShell" class="hidden-app">
+        <header class="navbar no-print">
+            <div class="container nav-content">
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <button type="button" class="btn-outline bubble-btn" id="sidebarToggleBtn" onclick="toggleSidebar()" aria-label="Buka/Tutup Menu">☰</button>
+                    <a href="#beranda" class="logo" onclick="switchPage('beranda'); return false;">Toko<span>Ku</span></a>
+                    <span id="navActiveUserBadge" class="nav-user-pill">👤 admin</span>
+                </div>
+                <div class="nav-actions">
+                    <button type="button" class="btn-icon bubble-btn" onclick="openDailySaveModal()" title="Simpan Data Harian">
+                        <span id="navSaveReminderDot" class="save-dot save-dot-ok"></span>
+                        <span>Simpan</span>
+                    </button>
+                    <button type="button" class="btn-icon bubble-btn" onclick="openReceiptHistoryModal()" title="Riwayat Struk & Cetak Ulang">
+                        <span>🧾</span>
+                        <span id="topReceiptHistoryBadge" class="count-pill">0</span>
+                    </button>
+                    <button type="button" class="btn-accent bubble-btn" onclick="handleBayarNavClick('product')">
+                        <span>Bayar</span>
+                        <span id="topPayBadge" class="count-pill">0</span>
+                    </button>
+                    <button type="button" class="btn-outline bubble-btn" onclick="openLogoutVerifyModal()">Keluar</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- SIDEBAR NAVIGATION -->
+        <div id="sidebarBackdrop" class="sidebar-backdrop no-print" onclick="closeSidebar()"></div>
+        <aside id="sideNav" class="side-nav no-print" aria-label="Navigasi Utama">
+            <div class="side-nav-header">
+                <strong>Menu TokoKu</strong>
+                <button type="button" class="btn-outline btn-mini bubble-btn" onclick="closeSidebar()">✕</button>
+            </div>
+            <nav class="side-nav-list">
+                <button type="button" class="side-nav-item active" data-page="beranda" onclick="navigateFromSidebar('beranda')">
+                    <span>🏠</span>
+                    <span>Beranda</span>
+                </button>
+                <button type="button" class="side-nav-item" data-page="toko" onclick="navigateFromSidebar('toko')">
+                    <span>🛍️</span>
+                    <span>Toko (Kasir)</span>
+                </button>
+                <button type="button" class="side-nav-item" data-page="gudang" onclick="navigateFromSidebar('gudang')">
+                    <span>📦</span>
+                    <span>Gudang</span>
+                </button>
+                <button type="button" class="side-nav-item" data-page="karyawan" onclick="navigateFromSidebar('karyawan')">
+                    <span>👥</span>
+                    <span>Karyawan</span>
+                </button>
+                <button type="button" class="side-nav-item" data-page="keuangan" onclick="navigateFromSidebar('keuangan')">
+                    <span>💰</span>
+                    <span>Keuangan</span>
+                </button>
+                <button type="button" class="side-nav-item" data-page="pengaturan" onclick="navigateFromSidebar('pengaturan')">
+                    <span>⚙️</span>
+                    <span>Pengaturan</span>
+                </button>
+            </nav>
+        </aside>
+
+        <!-- HALAMAN BERANDA -->
+        <section id="page-beranda" class="page-view active">
+            <div class="hero-pastel">
+                <div class="container">
+                    <span class="badge-pastel">🫧 Ringkasan Operasional</span>
+                    <h1>Dashboard TokoKu</h1>
+                    <p>Pantau stok toko & gudang, arus kas, kunjungan sales, hutang, dan rekap penjualan mingguan.</p>
+                </div>
+            </div>
+
+            <div class="container main-area">
+                <div id="berandaLowStockAlert" class="low-stock-alert bubble-col" style="display:none;"></div>
+
+                <div class="rect-3d-grid">
+                    <div class="rect-card-3d rect-sky">
+                        <div class="rect-info">
+                            <span class="rect-tag">📦 Total Stok</span>
+                            <strong id="dashStok">0 pcs</strong>
+                            <small id="dashStokDetail" class="text-muted">Toko: 0 • Gudang: 0</small>
+                            <span id="donutStokPct" class="rect-subpill">0% stok di toko</span>
+                        </div>
+                        <div class="donut-wrap">
+                            <div id="donutStok" class="donut-ring" style="--pct:0%; --ring-color:#0284c7;">
+                                <div id="donutStokCenter" class="donut-hole">0%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rect-card-3d rect-peach">
+                        <div class="rect-info">
+                            <span class="rect-tag">🛒 Total Pembelian</span>
+                            <strong id="dashPembelian">Rp 0</strong>
+                            <small class="text-muted">Restock & kas keluar</small>
+                            <span id="donutRestockPct" class="rect-subpill">0% porsi restock</span>
+                        </div>
+                        <div class="donut-wrap">
+                            <div id="donutRestock" class="donut-ring" style="--pct:0%; --ring-color:#ea580c;">
+                                <div id="donutRestockCenter" class="donut-hole">0%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rect-card-3d rect-mint">
+                        <div class="rect-info">
+                            <span class="rect-tag">💵 Total Penjualan</span>
+                            <strong id="dashPenjualan">Rp 0</strong>
+                            <small id="dashTransaksiCount" class="text-muted">0 transaksi penjualan</small>
+                            <span id="donutSalesPct" class="rect-subpill">0% porsi omzet</span>
+                        </div>
+                        <div class="donut-wrap">
+                            <div id="donutSales" class="donut-ring" style="--pct:0%; --ring-color:#059669;">
+                                <div id="donutSalesCenter" class="donut-hole">0%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="profitLossCard" class="rect-card-3d rect-lavender profit-positive">
+                        <div class="rect-info">
+                            <span id="dashLabaRugiLabel" class="rect-tag">📈 Laba Kas</span>
+                            <strong id="dashLabaRugiValue">Rp 0</strong>
+                            <small id="dashLabaRugiDesc" class="text-muted">Selisih penjualan & restock</small>
+                            <span id="donutProfitPct" class="rect-subpill">0% margin laba</span>
+                        </div>
+                        <div class="donut-wrap">
+                            <div id="donutProfit" class="donut-ring" style="--pct:0%; --ring-color:#7c3aed;">
+                                <div id="donutProfitCenter" class="donut-hole">0%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="rect-shortcuts-grid">
+                    <div class="rect-shortcut-3d rect-sky">
+                        <div>
+                            <div class="rect-shortcut-head">
+                                <strong>🕒 Absensi</strong>
+                                <span id="todayAttendanceCount" class="count-pill">0</span>
+                            </div>
+                            <p id="dashAttendanceSummary" class="text-muted">H:0 • I:0 • L:0 • A:0 • C:0</p>
+                        </div>
+                        <button type="button" class="btn-outline btn-mini bubble-btn w-100" onclick="openEmployeeAbsensiShortcut()">Buka Absensi</button>
+                    </div>
+
+                    <div class="rect-shortcut-3d rect-peach">
+                        <div>
+                            <div class="rect-shortcut-head">
+                                <strong>🚚 Sales</strong>
+                                <span id="salesVisitCount" class="count-pill">0</span>
+                            </div>
+                            <p class="text-muted">Catat kunjungan & restok</p>
+                        </div>
+                        <button type="button" class="btn-outline btn-mini bubble-btn w-100" onclick="openSalesVisitModal()">Catat Sales</button>
+                    </div>
+
+                    <div class="rect-shortcut-3d rect-blush">
+                        <div>
+                            <div class="rect-shortcut-head">
+                                <strong>📒 Hutang</strong>
+                                <span id="unpaidDebtCount" class="count-pill">0</span>
+                            </div>
+                            <p class="text-muted">Pelanggan belum lunas</p>
+                        </div>
+                        <button type="button" class="btn-outline btn-mini bubble-btn w-100" onclick="openDebtModal()">Kelola Hutang</button>
+                    </div>
+
+                    <div class="rect-shortcut-3d rect-mint">
+                        <div>
+                            <div class="rect-shortcut-head">
+                                <strong>📋 Opname</strong>
+                                <span id="opnameCountBadge" class="count-pill">0</span>
+                            </div>
+                            <p class="text-muted">Cek selisih stok fisik</p>
+                        </div>
+                        <button type="button" class="btn-outline btn-mini bubble-btn w-100" onclick="openStockOpnameModal()">Stock Opname</button>
+                    </div>
+
+                    <div class="rect-shortcut-3d rect-lavender">
+                        <div>
+                            <div class="rect-shortcut-head">
+                                <strong>♻️ Waste / Retur</strong>
+                                <span id="wasteReturCountBadge" class="count-pill">0</span>
+                            </div>
+                            <p class="text-muted">Barang rusak / retur</p>
+                        </div>
+                        <button type="button" class="btn-outline btn-mini bubble-btn w-100" onclick="openWasteReturModal()">Catat Waste</button>
+                    </div>
+                </div>
+
+                <div class="chart-card bubble-col">
+                    <div class="chart-header">
+                        <h2>📊 Grafik Penjualan Mingguan</h2>
+                        <span id="chartPeakLabel" class="count-pill">Puncak: Rp 0</span>
+                    </div>
+                    <div id="salesChart" class="bar-chart"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- HALAMAN TOKO -->
+        <section id="page-toko" class="page-view">
+            <div class="hero-pastel">
+                <div class="container">
+                    <span class="badge-pastel">🛍️ Etalase & Kasir</span>
+                    <h1>Toko</h1>
+                    <p>Pilih produk siap jual di toko, scan barcode, atau buka kasir & PPOB.</p>
+                </div>
+            </div>
+
+            <div class="container main-area">
+                <div class="bar-control">
+                    <h2>Katalog Toko</h2>
+                    <div class="control-actions">
+                        <div class="view-toggle">
+                            <button type="button" class="view-btn active" data-view="grid" onclick="setViewMode('grid')">Grid</button>
+                            <button type="button" class="view-btn" data-view="list" onclick="setViewMode('list')">List</button>
+                        </div>
+                        <button type="button" class="btn-accent bubble-btn" onclick="openPayModal('cashier', 'product')">🧾 Kasir / PPOB</button>
+                    </div>
+                </div>
+
+                <div class="catalog-toolbar bubble-col">
+                    <input type="search" id="kasirSearchInput" class="catalog-search-input" placeholder="Cari nama, kode, atau barcode produk..." oninput="renderGudangAndKasir()" />
+                    <select id="kasirFilterSelect" class="catalog-filter-select" onchange="renderGudangAndKasir()">
+                        <option value="all">Semua Stok Toko</option>
+                        <option value="ready">Stok Tersedia</option>
+                        <option value="empty">Stok Habis</option>
+                    </select>
+                </div>
+
+                <div id="kasirGrid" class="grid-list"></div>
+            </div>
+        </section>
+
+        <!-- HALAMAN GUDANG -->
+        <section id="page-gudang" class="page-view">
+            <div class="hero-pastel">
+                <div class="container">
+                    <span class="badge-pastel">📦 Manajemen Stok</span>
+                    <h1>Gudang</h1>
+                    <p>Tambah produk, restok ke etalase toko, stock opname, dan catat waste/retur.</p>
+                </div>
+            </div>
+
+            <div class="container main-area">
+                <div id="gudangLowStockAlert" class="low-stock-alert bubble-col" style="display:none;"></div>
+
+                <div class="gudang-stock-banner bubble-col">
+                    <div>
+                        <span class="text-muted" style="font-size:0.8rem; font-weight:700;">Total Seluruh Stok (Toko + Gudang)</span>
+                        <h3 id="gudangTotalStockText">0 pcs</h3>
+                    </div>
+                    <span id="gudangTotalJenisText" class="count-pill">0 Jenis Produk</span>
+                </div>
+
+                <div class="bar-control">
+                    <h2>Daftar Produk Gudang</h2>
+                    <div class="control-actions">
+                        <button type="button" class="btn-primary bubble-btn" onclick="openAddModal()">+ Tambah Produk</button>
+                        <button type="button" class="btn-outline bubble-btn" onclick="openTransferToStoreModal()">🔄 Restok ke Toko</button>
+                        <button type="button" class="btn-outline bubble-btn" onclick="openStockOpnameModal()">📋 Opname</button>
+                        <button type="button" class="btn-outline bubble-btn" onclick="openWasteReturModal()">♻️ Waste/Retur</button>
+                    </div>
+                </div>
+
+                <div class="catalog-toolbar bubble-col">
+                    <input type="search" id="gudangSearchInput" class="catalog-search-input" placeholder="Cari nama, kode, atau barcode..." oninput="renderGudangAndKasir()" />
+                    <select id="gudangFilterSelect" class="catalog-filter-select" onchange="renderGudangAndKasir()">
+                        <option value="all">Semua Produk</option>
+                        <option value="low">Stok Menipis (≤ 5)</option>
+                        <option value="empty">Stok Habis (0)</option>
+                    </select>
+                </div>
+
+                <div id="gudangGrid" class="grid-list"></div>
+            </div>
+        </section>
+
+        <!-- HALAMAN KARYAWAN -->
+        <section id="page-karyawan" class="page-view">
+            <div class="hero-pastel">
+                <div class="container">
+                    <span class="badge-pastel">👥 Tim & Kehadiran</span>
+                    <h1>Karyawan</h1>
+                    <p>Kelola data karyawan, absensi harian, dan rekap gaji bulanan.</p>
+                </div>
+            </div>
+
+            <div class="container main-area">
+                <div class="bar-control">
+                    <div class="subnav-tabs">
+                        <button type="button" class="subnav-btn active" data-subpage="daftar" onclick="switchEmployeeSubpage('daftar')">Data & Daftar</button>
+                        <button type="button" class="subnav-btn" data-subpage="absensi" onclick="switchEmployeeSubpage('absensi')">Absensi</button>
+                        <button type="button" class="subnav-btn" data-subpage="gaji" onclick="switchEmployeeSubpage('gaji')">Gaji</button>
+                    </div>
+                    <span id="empTotalBadge" class="count-pill">0 Karyawan</span>
+                </div>
+
+                <div id="emp-sub-daftar" class="emp-subview active">
+                    <div class="payroll-card bubble-col" style="margin-bottom:18px;">
+                        <h3>Tambah Karyawan Baru</h3>
+                        <form id="registerEmployeeForm">
+                            <div class="field-row">
+                                <div class="field">
+                                    <label for="regEmpName">Nama Karyawan</label>
+                                    <input type="text" id="regEmpName" required placeholder="Contoh: Budi" />
+                                </div>
+                                <div class="field">
+                                    <label for="regEmpRole">Jabatan</label>
+                                    <input type="text" id="regEmpRole" required placeholder="Contoh: Kasir" />
+                                </div>
+                            </div>
+                            <div class="field-row">
+                                <div class="field">
+                                    <label for="regEmpDailyRate">Gaji Harian (Rp)</label>
+                                    <input type="number" id="regEmpDailyRate" min="0" value="0" required />
+                                </div>
+                                <div class="field">
+                                    <label for="regEmpIzinCut">Potongan Izin / Hari (Rp)</label>
+                                    <input type="number" id="regEmpIzinCut" min="0" value="0" required />
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-primary bubble-btn" style="margin-top:14px;">+ Simpan Karyawan</button>
+                        </form>
+                    </div>
+
+                    <div class="payroll-card bubble-col">
+                        <h3>Daftar Karyawan</h3>
+                        <div id="employeeDataList" class="modal-list" style="margin-top:10px; max-height:none;"></div>
+                    </div>
+                </div>
+
+                <div id="emp-sub-absensi" class="emp-subview">
+                    <div class="payroll-card bubble-col" style="margin-bottom:18px;">
+                        <div class="chart-header">
+                            <h3>Input Absensi Harian</h3>
+                            <span id="empAttDateBadge" class="count-pill">-</span>
+                        </div>
+                        <form id="pageAttendanceForm">
+                            <div class="field-row">
+                                <div class="field">
+                                    <label for="pageAttEmpSelect">Karyawan</label>
+                                    <select id="pageAttEmpSelect" required onchange="renderEmployeeAttendanceSubpage()"></select>
+                                </div>
+                                <div class="field">
+                                    <label for="pageAttDateInput">Tanggal</label>
+                                    <input type="date" id="pageAttDateInput" required onchange="renderEmployeeAttendanceSubpage()" />
+                                </div>
+                                <div class="field">
+                                    <label for="pageAttStatusSelect">Status</label>
+                                    <select id="pageAttStatusSelect">
+                                        <option value="Hadir">Hadir</option>
+                                        <option value="Izin">Izin</option>
+                                        <option value="Libur">Libur</option>
+                                        <option value="Absen">Absen</option>
+                                        <option value="Cuti">Cuti</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label for="pageAttNoteInput">Keterangan (Opsional)</label>
+                                <input type="text" id="pageAttNoteInput" placeholder="Catatan kehadiran..." />
+                            </div>
+                            <button type="submit" class="btn-primary bubble-btn" style="margin-top:14px;">Simpan Absensi</button>
+                        </form>
+                    </div>
+
+                    <div class="payroll-card bubble-col" style="margin-bottom:18px;">
+                        <div class="chart-header" style="margin-bottom:10px;">
+                            <h3>Rekap Kehadiran Periode</h3>
+                            <span id="empAttTotalsScopeLabel" class="count-pill">-</span>
+                        </div>
+                        <div class="att-totals-grid">
+                            <div class="att-stat-pill att-pill-hadir"><span>Hadir</span><strong id="totalStatKehadiran">0</strong></div>
+                            <div class="att-stat-pill att-pill-libur"><span>Libur</span><strong id="totalStatLibur">0</strong></div>
+                            <div class="att-stat-pill att-pill-absen"><span>Absen</span><strong id="totalStatAbsen">0</strong></div>
+                            <div class="att-stat-pill att-pill-cuti"><span>Cuti</span><strong id="totalStatCuti">0</strong></div>
+                            <div class="att-stat-pill att-badge-izin"><span>Izin</span><strong id="totalStatIzin">0</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="payroll-card bubble-col">
+                        <div class="chart-header" style="margin-bottom:10px;">
+                            <h3>Log Absensi Tanggal Terpilih</h3>
+                            <span id="empAttDailyCountBadge" class="count-pill">0 Data</span>
+                        </div>
+                        <div id="empAttDailyList" class="modal-list" style="max-height:none;"></div>
+                    </div>
+                </div>
+
+                <div id="emp-sub-gaji" class="emp-subview">
+                    <div class="payroll-card bubble-col">
+                        <div class="chart-header">
+                            <h3>Slip & Rekap Gaji Karyawan</h3>
+                            <span id="empSalaryMonthBadge" class="count-pill">-</span>
+                        </div>
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="empSalSelect">Pilih Karyawan</label>
+                                <select id="empSalSelect" onchange="renderEmployeeSalarySubpage()"></select>
+                            </div>
+                            <div class="field">
+                                <label for="empSalMonthInput">Bulan</label>
+                                <input type="month" id="empSalMonthInput" onchange="renderEmployeeSalarySubpage()" />
+                            </div>
+                        </div>
+
+                        <div class="payroll-summary-grid">
+                            <div class="payroll-box">
+                                <span class="text-muted" style="font-size:0.76rem;">Karyawan</span>
+                                <strong id="empSalNameText">-</strong>
+                                <small id="empSalBreakdownText" class="text-muted">-</small>
+                            </div>
+                            <div class="payroll-box">
+                                <span class="text-muted" style="font-size:0.76rem;">Hari Kerja (Hadir + Cuti)</span>
+                                <strong id="empSalWorkDaysText">0 hari</strong>
+                                <small id="empSalDailyRateText" class="text-muted">Gaji Harian: Rp 0</small>
+                            </div>
+                            <div class="payroll-box">
+                                <span class="text-muted" style="font-size:0.76rem;">Potongan Izin</span>
+                                <strong id="empSalIzinCutText">Rp 0</strong>
+                                <small id="empSalAllCutText" class="text-muted">Total Potongan: Rp 0</small>
+                            </div>
+                            <div class="payroll-box payroll-box-total">
+                                <span class="text-muted" style="font-size:0.76rem;">Gaji Bersih</span>
+                                <strong id="empSalNetText">Rp 0</strong>
+                                <button type="button" class="btn-success-soft btn-mini bubble-btn" style="margin-top:4px;" onclick="recordEmployeeSalaryToFinance()">Catat ke Kas Keluar</button>
+                            </div>
+                        </div>
+
+                        <form id="empSalDeductionForm" style="margin-top:14px;">
+                            <div class="field-row">
+                                <div class="field">
+                                    <label for="empSalDedReason">Potongan Tambahan / Kasbon</label>
+                                    <input type="text" id="empSalDedReason" placeholder="Contoh: Kasbon" />
+                                </div>
+                                <div class="field">
+                                    <label for="empSalDedAmount">Nominal (Rp)</label>
+                                    <input type="number" id="empSalDedAmount" min="0" placeholder="0" />
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-outline btn-mini bubble-btn" style="margin-top:10px;">+ Tambah Potongan</button>
+                        </form>
+
+                        <div id="empSalDeductionsList" class="modal-list" style="margin-top:12px; max-height:none;"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- HALAMAN KEUANGAN -->
+        <section id="page-keuangan" class="page-view">
+            <div class="hero-pastel">
+                <div class="container">
+                    <span class="badge-pastel">💰 Arus Kas & Pembukuan</span>
+                    <h1>Keuangan</h1>
+                    <p>Pantau kas masuk, kas keluar, database penjualan/pembelian, kalkulator gaji, dan riwayat kas.</p>
+                </div>
+            </div>
+
+            <div class="container main-area">
+                <div class="metrics-grid">
+                    <div class="metric-card bubble-col">
+                        <div class="metric-head"><span>Kas Masuk (Penjualan)</span><span class="metric-icon orb-badge-mint">💵</span></div>
+                        <strong id="finCashIn">Rp 0</strong>
+                    </div>
+                    <div class="metric-card bubble-col">
+                        <div class="metric-head"><span>Kas Keluar (Pembelian)</span><span class="metric-icon orb-badge-peach">🛒</span></div>
+                        <strong id="finCashOut">Rp 0</strong>
+                    </div>
+                    <div class="metric-card bubble-col">
+                        <div class="metric-head"><span>Hutang Belum Lunas</span><span class="metric-icon orb-badge-sky">📒</span></div>
+                        <strong id="finUnpaidDebt">Rp 0</strong>
+                    </div>
+                    <div id="finNetCard" class="metric-card bubble-col profit-positive">
+                        <div class="metric-head"><span>Saldo Kas Bersih</span><span class="metric-icon orb-badge-lavender">📊</span></div>
+                        <strong id="finNetBalance">Rp 0</strong>
+                    </div>
+                </div>
+
+                <div class="payroll-card bubble-col" style="margin-bottom:18px;">
+                    <div class="chart-header" style="margin-bottom:12px;">
+                        <h3>Database Penjualan & Pembelian</h3>
+                        <div style="display:flex; gap:8px;">
+                            <button type="button" id="dbTabSales" class="btn-primary btn-mini bubble-btn" onclick="switchFinanceDbTab('sales')">Penjualan</button>
+                            <button type="button" id="dbTabPurchases" class="btn-outline btn-mini bubble-btn" onclick="switchFinanceDbTab('purchases')">Pembelian</button>
+                        </div>
+                    </div>
+
+                    <form id="financeDbForm">
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="finDbTitleInput">Keterangan</label>
+                                <input type="text" id="finDbTitleInput" required placeholder="Contoh: Penjualan harian / Belanja stok" />
+                            </div>
+                            <div class="field">
+                                <label for="finDbAmountInput">Nominal (Rp)</label>
+                                <input type="number" id="finDbAmountInput" min="1" required placeholder="0" />
+                            </div>
+                            <div class="field">
+                                <label for="finDbDateInput">Tanggal</label>
+                                <input type="date" id="finDbDateInput" required />
+                            </div>
+                        </div>
+                        <button type="submit" id="finDbSubmitBtn" class="btn-primary bubble-btn" style="margin-top:12px;">+ Simpan ke Database Penjualan</button>
+                    </form>
+
+                    <div class="field-row" style="margin-top:14px;">
+                        <div class="field">
+                            <label for="finDbPeriodFilter">Filter Periode</label>
+                            <select id="finDbPeriodFilter" onchange="renderFinanceDatabaseSection()">
+                                <option value="all">Semua Waktu</option>
+                                <option value="daily">Harian</option>
+                                <option value="weekly">Mingguan (Per Pekan)</option>
+                                <option value="monthly">Bulanan</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="finDbRefDate">Tanggal Acuan</label>
+                            <input type="date" id="finDbRefDate" onchange="renderFinanceDatabaseSection()" />
+                        </div>
+                        <div class="field">
+                            <label for="finDbRefMonth">Bulan Acuan</label>
+                            <input type="month" id="finDbRefMonth" onchange="renderFinanceDatabaseSection()" />
+                        </div>
+                    </div>
+
+                    <div class="total-bar">
+                        <div>
+                            <span id="finDbTotalLabel" style="font-size:0.84rem; font-weight:700;">Total Penjualan</span>
+                            <span id="finDbCountText" class="count-pill" style="margin-left:8px;">0 Data</span>
+                        </div>
+                        <strong id="finDbTotalAmountText">Rp 0</strong>
+                    </div>
+
+                    <div id="finDbList" class="modal-list" style="margin-top:12px; max-height:none;"></div>
+                </div>
+
+                <div class="payroll-card bubble-col" style="margin-bottom:18px;">
+                    <div class="chart-header">
+                        <h3>Kalkulator Gaji & Potongan</h3>
+                        <span id="payrollMonthBadge" class="count-pill">-</span>
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="payEmpSelect">Karyawan</label>
+                            <select id="payEmpSelect" onchange="renderPayrollCalculator()"></select>
+                        </div>
+                        <div class="field">
+                            <label for="payMonthInput">Bulan</label>
+                            <input type="month" id="payMonthInput" onchange="renderPayrollCalculator()" />
+                        </div>
+                    </div>
+
+                    <div class="payroll-summary-grid">
+                        <div class="payroll-box">
+                            <span class="text-muted" style="font-size:0.76rem;">Karyawan</span>
+                            <strong id="payEmpNameText">-</strong>
+                            <small id="payAttSummaryText" class="text-muted">-</small>
+                        </div>
+                        <div class="payroll-box">
+                            <span class="text-muted" style="font-size:0.76rem;">Gaji Pokok</span>
+                            <strong id="payBaseSalaryText">Rp 0</strong>
+                            <small id="payDailyRateInfo" class="text-muted">Upah/hari: Rp 0</small>
+                        </div>
+                        <div class="payroll-box">
+                            <span class="text-muted" style="font-size:0.76rem;">Potongan</span>
+                            <strong id="payDeductionText">Rp 0</strong>
+                            <small id="payIzinCutInfo" class="text-muted">Izin: Rp 0</small>
+                        </div>
+                        <div class="payroll-box payroll-box-total">
+                            <span class="text-muted" style="font-size:0.76rem;">Total Dibayarkan</span>
+                            <strong id="payNetSalaryText">Rp 0</strong>
+                            <button type="button" class="btn-success-soft btn-mini bubble-btn" style="margin-top:4px;" onclick="recordPayrollFinanceFromCalculator()">Catat Gaji</button>
+                        </div>
+                    </div>
+
+                    <form id="payrollDeductionForm" style="margin-top:12px;">
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="payDedReasonInput">Keterangan Potongan</label>
+                                <input type="text" id="payDedReasonInput" placeholder="Contoh: Kasbon" />
+                            </div>
+                            <div class="field">
+                                <label for="payDedAmountInput">Nominal Potongan (Rp)</label>
+                                <input type="number" id="payDedAmountInput" min="0" placeholder="0" />
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-outline btn-mini bubble-btn" style="margin-top:10px;">+ Tambah Potongan</button>
+                    </form>
+
+                    <div id="payrollDeductionsList" class="modal-list" style="margin-top:12px; max-height:none;"></div>
+                </div>
+
+                <div class="bar-control">
+                    <h3>Riwayat Arus Kas</h3>
+                    <span id="financeSummaryBadge" class="count-pill">Saldo Bersih: Rp 0</span>
+                </div>
+                <div id="financeList" class="panel-list"></div>
+            </div>
+        </section>
+
+        <!-- HALAMAN PENGATURAN -->
+        <section id="page-pengaturan" class="page-view">
+            <div class="hero-pastel">
+                <div class="container">
+                    <span class="badge-pastel">⚙️ Konfigurasi & Backup</span>
+                    <h1>Pengaturan</h1>
+                    <p>Atur profil toko, akun login, format struk, tampilan katalog, backup JSON, dan arsip harian.</p>
+                </div>
+            </div>
+
+            <div class="container main-area">
+                <div class="panel-list" style="margin-bottom:18px;">
+                    <div class="panel-item bubble-col">
+                        <div>
+                            <strong>🏪 Profil Toko</strong>
+                            <div id="settingProfileSummary" class="text-muted" style="font-size:0.82rem;">TokoKu</div>
+                        </div>
+                        <button type="button" class="btn-outline btn-mini bubble-btn" onclick="openProfileModal()">Edit Profil</button>
+                    </div>
+
+                    <div class="panel-item bubble-col">
+                        <div>
+                            <strong>🔐 Akun & Password Login</strong>
+                            <div id="settingAuthSummary" class="text-muted" style="font-size:0.82rem;">User aktif: admin</div>
+                        </div>
+                        <button type="button" class="btn-outline btn-mini bubble-btn" onclick="openAuthSettingsModal()">Ubah Akun</button>
+                    </div>
+
+                    <div class="panel-item bubble-col">
+                        <div>
+                            <strong>🧾 Pengaturan Struk</strong>
+                            <div id="settingReceiptSummary" class="text-muted" style="font-size:0.82rem;">Footer: "Terima kasih!"</div>
+                        </div>
+                        <button type="button" class="btn-outline btn-mini bubble-btn" onclick="openReceiptSettingsModal()">Atur Struk</button>
+                    </div>
+
+                    <div class="panel-item bubble-col">
+                        <div>
+                            <strong>📐 Tampilan Katalog Kasir</strong>
+                            <div class="text-muted" style="font-size:0.82rem;">Mode saat ini: <strong id="settingViewModeLabel">Grid</strong></div>
+                        </div>
+                        <button type="button" class="btn-outline btn-mini bubble-btn" onclick="toggleViewModeShortcut()">Ganti Grid/List</button>
+                    </div>
+
+                    <div class="panel-item bubble-col">
+                        <div>
+                            <strong>💾 Backup & Restore Data (JSON)</strong>
+                            <div class="text-muted" style="font-size:0.82rem;">Unduh seluruh data toko atau pulihkan dari file backup JSON.</div>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="btn-primary btn-mini bubble-btn" onclick="exportFullStoreBackup()">⬇ Export JSON</button>
+                            <button type="button" class="btn-outline btn-mini bubble-btn" onclick="triggerRestoreBackupFile()">⬆ Import JSON</button>
+                            <input type="file" id="restoreBackupFileInput" accept=".json,application/json" style="display:none;" onchange="handleRestoreBackupFile(event)" />
+                        </div>
+                    </div>
+
+                    <div class="panel-item bubble-col">
+                        <div>
+                            <strong>🗑️ Reset Semua Data</strong>
+                            <div class="text-muted" style="font-size:0.82rem;">Kembalikan seluruh data aplikasi ke kondisi kosong awal.</div>
+                        </div>
+                        <button type="button" class="btn-danger-soft btn-mini bubble-btn" onclick="resetStoreData()">Reset Data</button>
+                    </div>
+                </div>
+
+                <div class="payroll-card bubble-col">
+                    <div class="chart-header" style="margin-bottom:10px;">
+                        <h3>Arsip Transaksi Harian Tersimpan</h3>
+                        <span id="dailyArchiveCountBadge" class="count-pill">0 Hari Tersimpan</span>
+                    </div>
+                    <div id="dailyArchiveList" class="panel-list"></div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- MODAL TAMBAH / EDIT PRODUK -->
+    <div id="productModal" class="modal">
+        <div class="modal-box bubble-col">
+            <span class="close-btn" onclick="closeProductModal()">&times;</span>
+            <h3 id="modalTitle">Tambah Produk Baru</h3>
+            <form id="productForm">
+                <input type="hidden" id="editId" />
+                <div class="field-row">
+                    <div class="field">
+                        <label for="prodCode">Kode Produk</label>
+                        <input type="text" id="prodCode" required />
+                    </div>
+                    <div class="field">
+                        <label for="prodBarcode">Barcode</label>
+                        <div class="barcode-input-row">
+                            <input type="text" id="prodBarcode" placeholder="Scan / ketik barcode" />
+                            <button type="button" class="btn-outline btn-mini bubble-btn" onclick="startBarcodeScanner('prodBarcode')">📷</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="prodName">Nama Produk</label>
+                    <input type="text" id="prodName" required placeholder="Contoh: Beras 5kg" />
+                </div>
+                <div class="field">
+                    <label for="prodImageFile">Foto Produk (Opsional, maks 1.5 MB)</label>
+                    <div class="image-upload-row">
+                        <div id="prodImagePreviewBox" class="image-preview-thumb"></div>
+                        <input type="file" id="prodImageFile" accept="image/*" onchange="handleProductImageChange(event)" />
+                        <button type="button" class="btn-outline btn-mini bubble-btn" onclick="clearProductImage()">Hapus Foto</button>
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="prodStockToko">Stok Toko</label>
+                        <input type="number" id="prodStockToko" min="0" value="0" required />
+                    </div>
+                    <div class="field">
+                        <label for="prodStockGudang">Stok Gudang</label>
+                        <input type="number" id="prodStockGudang" min="0" value="0" required />
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="prodBuyPrice">Harga Beli (Rp)</label>
+                        <input type="number" id="prodBuyPrice" min="0" value="0" required />
+                    </div>
+                    <div class="field">
+                        <label for="prodPrice">Harga Jual (Rp)</label>
+                        <input type="number" id="prodPrice" min="0" value="0" required />
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary bubble-btn w-100" style="margin-top:16px;">Simpan Produk</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL RESTOK KE TOKO -->
+    <div id="transferModal" class="modal">
+        <div class="modal-box bubble-col">
+            <span class="close-btn" onclick="closeTransferModal()">&times;</span>
+            <h3>Restok Gudang ke Toko</h3>
+            <form id="transferForm">
+                <div class="field">
+                    <label for="transferProductSelect">Pilih Produk</label>
+                    <select id="transferProductSelect" onchange="updateTransferPreview()"></select>
+                </div>
+                <div class="stock-preview-box bubble-col">
+                    <div class="preview-item"><span class="text-muted">Gudang</span><strong id="previewGudang">0</strong></div>
+                    <div class="preview-item"><span class="text-muted">Toko</span><strong id="previewToko">0</strong></div>
+                </div>
+                <div class="field">
+                    <label for="transferQtyInput">Jumlah Dipindahkan</label>
+                    <input type="number" id="transferQtyInput" min="1" value="1" required oninput="updateTransferPreview()" />
+                </div>
+                <div id="transferAfterPreview" class="stock-after-bar">Setelah restok: Gudang <strong>0</strong> • Toko <strong>0</strong></div>
+                <button type="submit" class="btn-primary bubble-btn w-100">Pindahkan ke Toko</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL STOCK OPNAME -->
+    <div id="stockOpnameModal" class="modal">
+        <div class="modal-box modal-box-wide bubble-col">
+            <span class="close-btn" onclick="closeStockOpnameModal()">&times;</span>
+            <h3>Stock Opname</h3>
+            <form id="stockOpnameForm">
+                <div class="field-row">
+                    <div class="field">
+                        <label for="opnameProductSelect">Produk</label>
+                        <select id="opnameProductSelect" onchange="updateOpnameSystemPreview()"></select>
+                    </div>
+                    <div class="field">
+                        <label for="opnameLocationSelect">Lokasi</label>
+                        <select id="opnameLocationSelect" onchange="updateOpnameSystemPreview()">
+                            <option value="gudang">Gudang</option>
+                            <option value="toko">Toko</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="stock-preview-box bubble-col">
+                    <div class="preview-item"><span class="text-muted">Stok Sistem</span><strong id="opnameSystemQtyText">0 pcs</strong></div>
+                    <div class="preview-item"><span class="text-muted">Selisih</span><strong id="opnameDiffText">0 pcs</strong></div>
+                </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="opnamePhysicalQtyInput">Stok Fisik Aktual</label>
+                        <input type="number" id="opnamePhysicalQtyInput" min="0" value="0" required oninput="updateOpnameSystemPreview()" />
+                    </div>
+                    <div class="field">
+                        <label for="opnameNoteInput">Catatan</label>
+                        <input type="text" id="opnameNoteInput" placeholder="Opsional..." />
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary bubble-btn w-100" style="margin-top:14px;">Simpan Hasil Opname</button>
+            </form>
+
+            <div class="order-toolbar">
+                <span class="order-title">Riwayat Stock Opname</span>
+                <span id="opnameHistoryCountBadge" class="count-pill">0 Riwayat</span>
+            </div>
+            <div id="opnameHistoryList" class="modal-list"></div>
+        </div>
+    </div>
+
+    <!-- MODAL WASTE & RETUR -->
+    <div id="wasteReturModal" class="modal">
+        <div class="modal-box modal-box-wide bubble-col">
+            <span class="close-btn" onclick="closeWasteReturModal()">&times;</span>
+            <h3>Waste & Retur Barang</h3>
+            <form id="wasteReturForm">
+                <div class="field-row">
+                    <div class="field">
+                        <label for="wrTypeSelect">Jenis</label>
+                        <select id="wrTypeSelect">
+                            <option value="Waste">Waste (Rusak / Kadaluarsa)</option>
+                            <option value="Retur">Retur ke Supplier</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="wrLocationSelect">Lokasi Stok</label>
+                        <select id="wrLocationSelect" onchange="updateWasteReturPreview()">
+                            <option value="gudang">Gudang</option>
+                            <option value="toko">Toko</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="wrProductSelect">Produk</label>
+                        <select id="wrProductSelect" onchange="updateWasteReturPreview()"></select>
+                    </div>
+                    <div class="field">
+                        <label for="wrQtyInput">Jumlah (pcs)</label>
+                        <input type="number" id="wrQtyInput" min="1" value="1" required oninput="updateWasteReturPreview()" />
+                    </div>
+                </div>
+                <div id="wrStockPreview" class="stock-after-bar">Stok tersedia: <strong>0 pcs</strong></div>
+                <div class="field">
+                    <label for="wrReasonInput">Alasan / Keterangan</label>
+                    <input type="text" id="wrReasonInput" required placeholder="Contoh: Kemasan bocor / retur supplier" />
+                </div>
+                <button type="submit" class="btn-primary bubble-btn w-100" style="margin-top:14px;">Catat & Kurangi Stok</button>
+            </form>
+
+            <div class="order-toolbar">
+                <span class="order-title">Riwayat Waste & Retur</span>
+                <span id="wrHistoryCountBadge" class="count-pill">0 Data</span>
+            </div>
+            <div id="wrHistoryList" class="modal-list"></div>
+        </div>
+    </div>
+
+    <!-- MODAL KASIR & PPOB -->
+    <div id="payModal" class="modal">
+        <div class="modal-box modal-box-wide bubble-col">
+            <span class="close-btn" onclick="closePayModal()">&times;</span>
+            <h3>Kasir & PPOB</h3>
+
+            <div class="subnav-tabs" style="margin-top:10px;">
+                <button type="button" id="modeTabProduct" class="subnav-btn active" onclick="setCashierMode('product')">🛍️ Produk Toko</button>
+                <button type="button" id="modeTabPpob" class="subnav-btn" onclick="setCashierMode('ppob')">⚡ PPOB / Tagihan</button>
+            </div>
+
+            <div id="cashierProductBox">
+                <div class="add-quick-box">
+                    <label class="quick-label" for="quickSearchInput">Cari / Scan Barcode Produk Toko</label>
+                    <div class="quick-row" style="margin-bottom:8px;">
+                        <input type="text" id="quickSearchInput" class="quick-search-input" placeholder="Ketik nama, kode, atau scan barcode..." oninput="filterQuickProductSelect()" onkeydown="handleQuickBarcodeEnter(event)" />
+                        <button type="button" class="btn-outline btn-mini bubble-btn" onclick="startBarcodeScanner('quickSearchInput')">📷 Scan</button>
+                        <button type="button" class="btn-outline btn-mini bubble-btn" onclick="resetQuickSearch()">Reset</button>
+                    </div>
+                    <div class="quick-row">
+                        <select id="quickProductSelect" class="quick-select"></select>
+                        <button type="button" class="btn-primary btn-mini bubble-btn" onclick="addSelectedProductToOrder()">+ Tambah</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="ppobPanel" class="add-quick-box hidden-app">
+                <label class="quick-label">Transaksi PPOB (Pulsa, Data, PLN, E-Wallet, Tagihan)</label>
+                <div class="field-row">
+                    <div class="field" style="margin-top:4px;">
+                        <label for="ppobCategorySelect">Layanan</label>
+                        <select id="ppobCategorySelect" onchange="updatePpobPresets()">
+                            <option value="Pulsa">Pulsa</option>
+                            <option value="Paket Data">Paket Data</option>
+                            <option value="Token PLN">Token PLN</option>
+                            <option value="E-Wallet">E-Wallet</option>
+                            <option value="Tagihan">Tagihan</option>
+                        </select>
+                    </div>
+                    <div class="field" style="margin-top:4px;">
+                        <label for="ppobCustomerId">No. HP / ID Pelanggan</label>
+                        <input type="text" id="ppobCustomerId" placeholder="0812..." />
+                    </div>
+                </div>
+                <div id="ppobPresetRow" class="quick-cash-row"></div>
+                <div class="field-row">
+                    <div class="field" style="margin-top:6px;">
+                        <label for="ppobAmountInput">Nominal (Rp)</label>
+                        <input type="number" id="ppobAmountInput" min="0" placeholder="0" />
+                    </div>
+                    <div class="field" style="margin-top:6px;">
+                        <label for="ppobAdminInput">Biaya Admin (Rp)</label>
+                        <input type="number" id="ppobAdminInput" min="0" value="2000" />
+                    </div>
+                </div>
+                <button type="button" class="btn-primary btn-mini bubble-btn" style="margin-top:10px;" onclick="addPpobToOrder()">+ Masukkan ke Keranjang</button>
+            </div>
+
+            <div id="barcodeScannerBox" class="scanner-box" style="display:none;">
+                <div class="scanner-head">
+                    <span id="barcodeScannerStatus">Kamera aktif...</span>
+                    <button type="button" class="btn-danger-soft btn-mini bubble-btn" onclick="stopBarcodeScanner()">Tutup Kamera</button>
+                </div>
+                <video id="barcodeVideo" class="scanner-video" playsinline muted></video>
+            </div>
+
+            <div class="order-toolbar">
+                <span class="order-title">Daftar Belanja</span>
+                <button type="button" class="btn-danger-soft btn-mini bubble-btn" onclick="clearOrderItems()">Kosongkan</button>
+            </div>
+            <div id="orderItemsList" class="modal-list"></div>
+
+            <div class="field">
+                <label for="orderNoteInput">Catatan Struk / Pelanggan (Opsional)</label>
+                <input type="text" id="orderNoteInput" placeholder="Contoh: Pesanan meja 2 / atas nama Andi" />
+            </div>
+
+            <div class="total-bar">
+                <strong>Total Tagihan</strong>
+                <strong id="payTotalText">Rp 0</strong>
+            </div>
+
+            <div class="field-row">
+                <div class="field">
+                    <label for="paymentMethodSelect">Metode Pembayaran</label>
+                    <select id="paymentMethodSelect" onchange="togglePaymentMethodUI()">
+                        <option value="Tunai">Tunai</option>
+                        <option value="QRIS">QRIS</option>
+                        <option value="Transfer">Transfer</option>
+                    </select>
+                </div>
+                <div id="cashInputField" class="field">
+                    <label for="cashReceivedInput">Uang Diterima (Rp)</label>
+                    <input type="number" id="cashReceivedInput" min="0" placeholder="0" oninput="updateChangePreview()" />
+                </div>
+            </div>
+
+            <div id="quickCashButtons" class="quick-cash-row">
+                <button type="button" class="btn-outline btn-mini bubble-btn" onclick="setExactCash()">Uang Pas</button>
+                <button type="button" class="btn-outline btn-mini bubble-btn" onclick="addQuickCash(10000)">+10rb</button>
+                <button type="button" class="btn-outline btn-mini bubble-btn" onclick="addQuickCash(20000)">+20rb</button>
+                <button type="button" class="btn-outline btn-mini bubble-btn" onclick="addQuickCash(50000)">+50rb</button>
+                <button type="button" class="btn-outline btn-mini bubble-btn" onclick="addQuickCash(100000)">+100rb</button>
+            </div>
+
+            <div id="qrisPaymentBox" class="qris-panel" style="display:none;">
+                <div class="qris-qr-box"><canvas id="qrisCanvas" width="96" height="96"></canvas></div>
+                <div>
+                    <strong>Scan QRIS TokoKu</strong>
+                    <div id="qrisMerchantText" class="text-muted" style="font-size:0.78rem;">Merchant: TokoKu • Total: Rp 0</div>
+                </div>
+            </div>
+
+            <div id="changeBox" class="change-box">
+                <span>Kembalian</span>
+                <span id="changeAmountText">Rp 0</span>
+            </div>
+
+            <div class="pay-action-row">
+                <button type="button" class="btn-accent bubble-btn" style="flex:1;" onclick="processPayment()">✓ Bayar & Simpan Struk</button>
+                <button type="button" class="btn-outline bubble-btn" onclick="printCurrentReceipt()">🖨️ Cetak</button>
+            </div>
+
+            <div id="receiptBox" class="receipt-box" style="display:none;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL RIWAYAT STRUK & CETAK ULANG -->
+    <div id="receiptHistoryModal" class="modal">
+        <div class="modal-box modal-box-wide bubble-col">
+            <span class="close-btn" onclick="closeReceiptHistoryModal()">&times;</span>
+            <div class="chart-header" style="padding-right:28px;">
+                <h3>Riwayat Struk & Cetak Ulang</h3>
+                <span id="receiptHistoryCountBadge" class="count-pill">0 Struk</span>
+            </div>
+
+            <div class="field-row" style="margin-top:10px;">
+                <div class="field" style="margin-top:0;">
+                    <input type="search" id="receiptSearchInput" placeholder="Cari no. struk, tanggal, item, atau catatan..." oninput="renderReceiptHistoryModal()" />
+                </div>
+                <div class="field" style="margin-top:0; max-width:170px;">
+                    <select id="receiptMethodFilter" onchange="renderReceiptHistoryModal()">
+                        <option value="all">Semua Metode</option>
+                        <option value="Tunai">Tunai</option>
+                        <option value="QRIS">QRIS</option>
+                        <option value="Transfer">Transfer</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="receiptHistoryList" class="modal-list" style="margin-top:12px;"></div>
+
+            <div id="historyReceiptPreviewBox" class="receipt-box" style="display:none;"></div>
+
+            <div id="historyReceiptPrintActions" class="pay-action-row" style="display:none;">
+                <button type="button" class="btn-accent bubble-btn w-100" onclick="printSelectedHistoryReceipt()">🖨️ Cetak Ulang Struk Terpilih</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL SIMPAN DATA HARIAN -->
+    <div id="dailySaveModal" class="modal">
+        <div class="modal-box modal-box-wide bubble-col">
+            <span class="close-btn" onclick="closeDailySaveModal()">&times;</span>
+            <h3>Simpan & Rekap Transaksi Harian</h3>
+            <div class="field">
+                <label for="dailySaveDateInput">Tanggal Transaksi</label>
+                <input type="date" id="dailySaveDateInput" onchange="refreshDailySavePreview()" />
+            </div>
+
+            <div class="payroll-summary-grid">
+                <div class="payroll-box"><span class="text-muted" style="font-size:0.76rem;">Jumlah Transaksi</span><strong id="dsTodayTxCount">0 trx</strong></div>
+                <div class="payroll-box"><span class="text-muted" style="font-size:0.76rem;">Penjualan</span><strong id="dsTodaySalesText">Rp 0</strong><small id="dsTodayPurchaseText" class="text-muted">Pembelian: Rp 0</small></div>
+                <div class="payroll-box"><span class="text-muted" style="font-size:0.76rem;">Arus Kas Bersih</span><strong id="dsTodayNetText">Rp 0</strong></div>
+                <div class="payroll-box"><span class="text-muted" style="font-size:0.76rem;">Status Arsip</span><strong id="dsSaveStatusText">Belum disimpan</strong><small id="dsLastSavedAtText" class="text-muted">Terakhir simpan: -</small></div>
+            </div>
+
+            <div class="pay-action-row">
+                <button type="button" class="btn-primary bubble-btn" onclick="saveDailyArchive(true)">💾 Simpan Arsip</button>
+                <button type="button" class="btn-outline bubble-btn" onclick="downloadDailyArchiveJson()">⬇ Unduh JSON</button>
+                <button type="button" class="btn-outline bubble-btn" onclick="printDailyReportForSelectedDate()">🖨️ Cetak Rekap</button>
+            </div>
+
+            <div class="order-toolbar">
+                <span class="order-title">Rincian Transaksi Tanggal Terpilih</span>
+                <span id="dsPreviewListBadge" class="count-pill">0 Item</span>
+            </div>
+            <div id="dsPreviewTxList" class="modal-list"></div>
+        </div>
+    </div>
+
+    <!-- MODAL VERIFIKASI SEBELUM LOGOUT -->
+    <div id="logoutVerifyModal" class="modal">
+        <div class="modal-box bubble-col">
+            <span class="close-btn" onclick="closeLogoutVerifyModal()">&times;</span>
+            <h3>Konfirmasi Keluar</h3>
+            <p class="text-muted" style="font-size:0.84rem;">Tanggal: <strong id="loDateLabel">-</strong></p>
+
+            <div id="logoutReminderBanner" class="logout-reminder-alert" style="display:none;">
+                <strong>Pengingat:</strong> <span id="logoutReminderText"></span>
+            </div>
+
+            <div class="verify-status-box">
+                <div class="receipt-row"><span>Total Transaksi</span><strong id="loTxCount">0 trx</strong></div>
+                <div class="receipt-row"><span>Total Penjualan</span><strong id="loSalesTotal">Rp 0</strong></div>
+                <div class="receipt-row"><span>Total Pembelian</span><strong id="loPurchaseTotal">Rp 0</strong></div>
+                <div class="receipt-row"><span>Status Simpan</span><span id="loSavedBadge" class="visit-status-pending">Belum Tersimpan</span></div>
+                <div class="receipt-row"><span>Waktu Simpan</span><span id="loLastSavedTime">-</span></div>
+            </div>
+
+            <div class="pay-action-row">
+                <button type="button" class="btn-primary btn-mini bubble-btn" onclick="saveAndVerifyLogout()">Simpan Dulu</button>
+                <button type="button" class="btn-accent btn-mini bubble-btn" onclick="saveAndLogoutImmediately()">Simpan & Keluar</button>
+                <button type="button" class="btn-danger-soft btn-mini bubble-btn" onclick="confirmLogoutNow()">Lanjutkan Keluar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL KUNJUNGAN SALES -->
+    <div id="salesVisitModal" class="modal">
+        <div class="modal-box modal-box-wide bubble-col">
+            <span class="close-btn" onclick="closeSalesVisitModal()">&times;</span>
+            <h3>Kunjungan Sales & Restok Gudang</h3>
+            <form id="salesVisitForm">
+                <div class="field-row">
+                    <div class="field">
+                        <label for="visitSalesName">Nama Sales / Distributor</label>
+                        <input type="text" id="visitSalesName" required placeholder="Contoh: PT Sumber Rejeki" />
+                    </div>
+                    <div class="field">
+                        <label for="visitProductSelect">Produk</label>
+                        <select id="visitProductSelect"></select>
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="visitQtyInput">Jumlah Restok (pcs)</label>
+                        <input type="number" id="visitQtyInput" min="1" value="10" required />
+                    </div>
+                    <div class="field">
+                        <label for="visitCostInput">Biaya Pembelian (Rp)</label>
+                        <input type="number" id="visitCostInput" min="0" value="0" required />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="visitNoteInput">Catatan</label>
+                    <input type="text" id="visitNoteInput" placeholder="Opsional..." />
+                </div>
+                <button type="submit" class="btn-primary bubble-btn w-100" style="margin-top:14px;">Simpan Kunjungan & Tambah Stok</button>
+            </form>
+
+            <div class="order-toolbar">
+                <span class="order-title">Riwayat Kunjungan Sales</span>
+                <span id="visitListCountBadge" class="count-pill">0 Kunjungan</span>
+            </div>
+            <div id="salesVisitList" class="modal-list"></div>
+        </div>
+    </div>
+
+    <!-- MODAL HUTANG -->
+    <div id="debtModal" class="modal">
+        <div class="modal-box modal-box-wide bubble-col">
+            <span class="close-btn" onclick="closeDebtModal()">&times;</span>
+            <h3>Catatan Hutang Pelanggan</h3>
+            <form id="debtForm">
+                <div class="field-row">
+                    <div class="field">
+                        <label for="debtNameInput">Nama Pelanggan</label>
+                        <input type="text" id="debtNameInput" required placeholder="Contoh: Bu Sari" />
+                    </div>
+                    <div class="field">
+                        <label for="debtAmountInput">Nominal (Rp)</label>
+                        <input type="number" id="debtAmountInput" min="1" required placeholder="0" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="debtNoteInput">Catatan</label>
+                    <input type="text" id="debtNoteInput" placeholder="Contoh: Kasbon sembako" />
+                </div>
+                <button type="submit" class="btn-primary bubble-btn w-100" style="margin-top:14px;">+ Catat Hutang</button>
+            </form>
+
+            <div class="order-toolbar">
+                <span class="order-title">Daftar Hutang</span>
+                <span id="debtListCountBadge" class="count-pill">0 Catatan</span>
+            </div>
+            <div id="debtList" class="modal-list"></div>
+        </div>
+    </div>
+
+    <!-- MODAL PROFIL, STRUK & AKUN -->
+    <div id="profileModal" class="modal">
+        <div class="modal-box bubble-col">
+            <span class="close-btn" onclick="closeProfileModal()">&times;</span>
+            <h3>Edit Profil Toko</h3>
+            <form id="profileForm">
+                <div class="field"><label for="profileStoreName">Nama Toko</label><input type="text" id="profileStoreName" required /></div>
+                <div class="field"><label for="profileOwnerName">Pemilik / Penanggung Jawab</label><input type="text" id="profileOwnerName" required /></div>
+                <div class="field"><label for="profileAddress">Alamat / Cabang</label><input type="text" id="profileAddress" required /></div>
+                <button type="submit" class="btn-primary bubble-btn w-100" style="margin-top:14px;">Simpan Profil</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="receiptSettingsModal" class="modal">
+        <div class="modal-box bubble-col">
+            <span class="close-btn" onclick="closeReceiptSettingsModal()">&times;</span>
+            <h3>Pengaturan Struk</h3>
+            <form id="receiptSettingsForm">
+                <div class="field"><label for="receiptFooterInput">Pesan Penutup Struk</label><input type="text" id="receiptFooterInput" required /></div>
+                <button type="submit" class="btn-primary bubble-btn w-100" style="margin-top:14px;">Simpan</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="authSettingsModal" class="modal">
+        <div class="modal-box bubble-col">
+            <span class="close-btn" onclick="closeAuthSettingsModal()">&times;</span>
+            <h3>Ubah Akun Login</h3>
+            <form id="authSettingsForm">
+                <div class="field"><label for="newAuthUsername">Username Baru</label><input type="text" id="newAuthUsername" required /></div>
+                <div class="field"><label for="newAuthPassword">Password Baru</label><input type="password" id="newAuthPassword" required /></div>
+                <button type="submit" class="btn-primary bubble-btn w-100" style="margin-top:14px;">Simpan Akun</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="dailyReportPrintArea" style="display:none;"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
